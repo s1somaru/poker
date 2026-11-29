@@ -6,22 +6,29 @@ import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+
+import jakarta.servlet.http.HttpSession;
+import oit.is.team5.pokergame.service.TableService;
 
 /**
- * 固定4人対戦テーブルの準備状況（席と参加人数）を表示する。
- * 席への参加は #8 で TableService として追加する予定。
+ * 固定4人対戦テーブルの準備状況と参加処理を扱う。
  */
 @Controller
 public class TableController {
 
-  static final int SEAT_COUNT = 4;
+  static final int SEAT_COUNT = TableService.SEAT_COUNT;
+
+  private final TableService tableService;
+
+  public TableController(TableService tableService) {
+    this.tableService = tableService;
+  }
 
   @GetMapping("/tables")
   public String lobby(Model model) {
-    // 参加処理は #8 で作るため、現時点の参加者は0人
-    List<String> participants = new ArrayList<>();
+    List<String> participants = tableService.getParticipants();
 
-    // 席ごとの参加者名。空席は null
     List<String> seats = new ArrayList<>();
     for (int i = 0; i < SEAT_COUNT; i++) {
       seats.add(i < participants.size() ? participants.get(i) : null);
@@ -32,6 +39,37 @@ public class TableController {
     model.addAttribute("seatCount", SEAT_COUNT);
     model.addAttribute("waiting", participants.size() < SEAT_COUNT);
     return "table-lobby";
+  }
+
+  @PostMapping("/tables/join")
+  public String join(HttpSession session, Model model) {
+    String username = (String) session.getAttribute(LoginController.SESSION_USERNAME);
+
+    TableService.JoinResult result = tableService.join(username);
+    if (result == TableService.JoinResult.DUPLICATE) {
+      model.addAttribute("error", "すでにこの席へ参加しています");
+      populateLobbyModel(model);
+      return "table-lobby";
+    }
+    if (result == TableService.JoinResult.FULL) {
+      model.addAttribute("error", "席が満員です");
+      populateLobbyModel(model);
+      return "table-lobby";
+    }
+
+    return "redirect:/tables";
+  }
+
+  private void populateLobbyModel(Model model) {
+    List<String> participants = tableService.getParticipants();
+    List<String> seats = new ArrayList<>();
+    for (int i = 0; i < SEAT_COUNT; i++) {
+      seats.add(i < participants.size() ? participants.get(i) : null);
+    }
+    model.addAttribute("seats", seats);
+    model.addAttribute("participantCount", participants.size());
+    model.addAttribute("seatCount", SEAT_COUNT);
+    model.addAttribute("waiting", participants.size() < SEAT_COUNT);
   }
 
 }

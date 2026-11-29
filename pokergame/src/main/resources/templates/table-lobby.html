@@ -15,6 +15,11 @@
 
   <p th:text="'参加人数：' + ${participantCount} + ' / ' + ${seatCount}"></p>
   <p th:if="${waiting}">4人揃うまで待機中</p>
+
+  <form th:action="@{/tables/join}" method="post">
+    <button type="submit">参加する</button>
+  </form>
+  <p th:if="${error}" th:text="${error}"></p>
 </body>
 
 </html>
