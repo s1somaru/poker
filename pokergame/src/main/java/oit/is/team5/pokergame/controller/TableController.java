@@ -27,17 +27,7 @@ public class TableController {
 
   @GetMapping("/tables")
   public String lobby(Model model) {
-    List<String> participants = tableService.getParticipants();
-
-    List<String> seats = new ArrayList<>();
-    for (int i = 0; i < SEAT_COUNT; i++) {
-      seats.add(i < participants.size() ? participants.get(i) : null);
-    }
-
-    model.addAttribute("seats", seats);
-    model.addAttribute("participantCount", participants.size());
-    model.addAttribute("seatCount", SEAT_COUNT);
-    model.addAttribute("waiting", participants.size() < SEAT_COUNT);
+    populateLobbyModel(model);
     return "table-lobby";
   }
 
@@ -60,6 +50,18 @@ public class TableController {
     return "redirect:/tables";
   }
 
+  @PostMapping("/tables/start")
+  public String start(Model model) {
+    if (!tableService.isReady()) {
+      model.addAttribute("error", "4人揃っていないため対戦を開始できません");
+      populateLobbyModel(model);
+      return "table-lobby";
+    }
+
+    // 実際の対戦開始処理は、依存する Issue #10 で実装する。
+    return "redirect:/tables";
+  }
+
   private void populateLobbyModel(Model model) {
     List<String> participants = tableService.getParticipants();
     List<String> seats = new ArrayList<>();
@@ -70,6 +72,7 @@ public class TableController {
     model.addAttribute("participantCount", participants.size());
     model.addAttribute("seatCount", SEAT_COUNT);
     model.addAttribute("waiting", participants.size() < SEAT_COUNT);
+    model.addAttribute("ready", participants.size() == SEAT_COUNT);
   }
 
 }

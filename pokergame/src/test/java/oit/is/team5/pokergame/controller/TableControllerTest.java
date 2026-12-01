@@ -58,6 +58,47 @@ class TableControllerTest {
         .andExpect(content().string(containsString("4人揃うまで待機中")));
   }
 
+  // Issue #9 AC1
+  @Test
+  void 参加者が4人揃うと開始可能と表示され判定も準備完了になる() throws Exception {
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+    tableService.join("d");
+
+    mockMvc.perform(get("/tables"))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("ready", true))
+        .andExpect(content().string(containsString("対戦開始可能")));
+  }
+
+  // Issue #9 AC1
+  @Test
+  void 参加者が4人揃った状態で開始を試みるとテーブルへリダイレクトする() throws Exception {
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+    tableService.join("d");
+
+    mockMvc.perform(post("/tables/start"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/tables"));
+  }
+
+  // Issue #9 AC2
+  @Test
+  void 参加者が4人未満で開始を試みると開始せず警告を表示する() throws Exception {
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+
+    mockMvc.perform(post("/tables/start"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("table-lobby"))
+        .andExpect(model().attribute("ready", false))
+        .andExpect(content().string(containsString("4人揃っていないため対戦を開始できません")));
+  }
+
   // Issue #8 AC1
   @Test
   void ログイン利用者が参加ボタンを押すと参加者一覧へ追加される() throws Exception {

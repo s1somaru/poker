@@ -32,6 +32,10 @@ public class TableService {
     return Collections.unmodifiableList(new ArrayList<>(participants));
   }
 
+  public synchronized boolean isReady() {
+    return participants.size() == SEAT_COUNT;
+  }
+
   public synchronized void clear() {
     participants.clear();
   }
