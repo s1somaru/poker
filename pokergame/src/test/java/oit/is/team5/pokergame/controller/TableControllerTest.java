@@ -1,6 +1,8 @@
 package oit.is.team5.pokergame.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -56,6 +58,47 @@ class TableControllerTest {
         .andExpect(status().isOk())
         .andExpect(model().attribute("waiting", true))
         .andExpect(content().string(containsString("4人揃うまで待機中")));
+  }
+
+  // table-ready AC1
+  @Test
+  void 参加者が4人揃うと開始可能と表示され判定も準備完了になる() throws Exception {
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+    tableService.join("d");
+
+    mockMvc.perform(get("/tables"))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("ready", true))
+        .andExpect(content().string(containsString("対戦開始可能")));
+  }
+
+  @Test
+  void 参加者が4人揃うまでは開始可能判定にならない() {
+    assertFalse(tableService.isReady());
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+    assertFalse(tableService.isReady());
+
+    tableService.join("d");
+
+    assertTrue(tableService.isReady());
+  }
+
+  // table-ready AC2
+  @Test
+  void 参加者が4人未満で開始を試みると開始せず警告を表示する() throws Exception {
+    tableService.join("a");
+    tableService.join("b");
+    tableService.join("c");
+
+    mockMvc.perform(post("/tables/start"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("table-lobby"))
+        .andExpect(model().attribute("ready", false))
+        .andExpect(content().string(containsString("4人揃っていないため対戦を開始できません")));
   }
 
   // Issue #8 AC1
