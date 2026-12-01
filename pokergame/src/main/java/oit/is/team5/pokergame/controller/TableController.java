@@ -27,18 +27,7 @@ public class TableController {
 
   @GetMapping("/tables")
   public String lobby(Model model) {
-    List<String> participants = tableService.getParticipants();
-
-    List<String> seats = new ArrayList<>();
-    for (int i = 0; i < SEAT_COUNT; i++) {
-      seats.add(i < participants.size() ? participants.get(i) : null);
-    }
-
-    model.addAttribute("seats", seats);
-    model.addAttribute("participantCount", participants.size());
-    model.addAttribute("seatCount", SEAT_COUNT);
-    model.addAttribute("waiting", participants.size() < SEAT_COUNT);
-    model.addAttribute("ready", tableService.isReady());
+    populateLobbyModel(model);
     return "table-lobby";
   }
 
@@ -69,7 +58,7 @@ public class TableController {
       return "table-lobby";
     }
 
-    // 実際の対戦開始処理は、依存するround-start Issueで実装する。
+    // 実際の対戦開始処理は、依存する Issue #10 で実装する。
     return "redirect:/tables";
   }
 
@@ -83,7 +72,7 @@ public class TableController {
     model.addAttribute("participantCount", participants.size());
     model.addAttribute("seatCount", SEAT_COUNT);
     model.addAttribute("waiting", participants.size() < SEAT_COUNT);
-    model.addAttribute("ready", tableService.isReady());
+    model.addAttribute("ready", participants.size() == SEAT_COUNT);
   }
 
 }
