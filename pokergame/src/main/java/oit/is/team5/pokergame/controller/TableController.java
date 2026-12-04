@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 
 import jakarta.servlet.http.HttpSession;
+import oit.is.team5.pokergame.service.GameService;
 import oit.is.team5.pokergame.service.TableService;
 
 /**
@@ -20,9 +21,11 @@ public class TableController {
   static final int SEAT_COUNT = TableService.SEAT_COUNT;
 
   private final TableService tableService;
+  private final GameService gameService;
 
-  public TableController(TableService tableService) {
+  public TableController(TableService tableService, GameService gameService) {
     this.tableService = tableService;
+    this.gameService = gameService;
   }
 
   @GetMapping("/tables")
@@ -58,7 +61,7 @@ public class TableController {
       return "table-lobby";
     }
 
-    // 実際の対戦開始処理は、依存する Issue #10 で実装する。
+    gameService.start(tableService.getParticipants());
     return "redirect:/tables";
   }
 

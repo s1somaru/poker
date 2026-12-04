@@ -1,6 +1,8 @@
 package oit.is.team5.pokergame.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -15,14 +17,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
+import oit.is.team5.pokergame.service.GameService;
 import oit.is.team5.pokergame.service.TableService;
 
 // アプリ本体はSpring Securityを使っていないため、HomeControllerTestと同じくフィルタを外す。
 @WebMvcTest(TableController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(TableService.class)
+@Import({ TableService.class, GameService.class })
 class TableControllerTest {
 
   @Autowired
@@ -30,6 +34,9 @@ class TableControllerTest {
 
   @Autowired
   TableService tableService;
+
+  @Autowired
+  GameService gameService;
 
   @BeforeEach
   void clearParticipants() {
@@ -72,9 +79,11 @@ class TableControllerTest {
         .andExpect(content().string(containsString("対戦開始可能")));
   }
 
-  // Issue #9 AC1
+  // Issue #9 AC1、Issue #10 AC1
+  // 対戦の開始状態がほかのテストに残らないよう、終了後にコンテキストを作り直す。
   @Test
-  void 参加者が4人揃った状態で開始を試みるとテーブルへリダイレクトする() throws Exception {
+  @DirtiesContext
+  void 参加者が4人揃った状態で開始を試みると対戦が開始されテーブルへリダイレクトする() throws Exception {
     tableService.join("a");
     tableService.join("b");
     tableService.join("c");
@@ -83,6 +92,8 @@ class TableControllerTest {
     mockMvc.perform(post("/tables/start"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/tables"));
+
+    assertTrue(gameService.isStarted());
   }
 
   // Issue #9 AC2
@@ -97,6 +108,8 @@ class TableControllerTest {
         .andExpect(view().name("table-lobby"))
         .andExpect(model().attribute("ready", false))
         .andExpect(content().string(containsString("4人揃っていないため対戦を開始できません")));
+
+    assertFalse(gameService.isStarted());
   }
 
   // Issue #8 AC1
