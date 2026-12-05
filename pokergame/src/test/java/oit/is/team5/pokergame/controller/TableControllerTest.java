@@ -20,13 +20,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
+import oit.is.team5.pokergame.service.DeckService;
 import oit.is.team5.pokergame.service.GameService;
 import oit.is.team5.pokergame.service.TableService;
 
 // アプリ本体はSpring Securityを使っていないため、HomeControllerTestと同じくフィルタを外す。
 @WebMvcTest(TableController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import({ TableService.class, GameService.class })
+// WebMvcTestは必要な部品だけを読み込むため、GameServiceが使うDeckServiceも登録する。
+@Import({ TableService.class, GameService.class, DeckService.class })
 class TableControllerTest {
 
   @Autowired
