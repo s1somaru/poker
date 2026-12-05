@@ -1,8 +1,13 @@
 package oit.is.team5.pokergame.service;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import oit.is.team5.pokergame.model.Card;
+import oit.is.team5.pokergame.model.PlayerHand;
 
 /**
  * 対戦の開始状態とラウンド情報を保持する。
@@ -18,6 +23,21 @@ public class GameService {
 
   private List<String> players = List.of();
 
+  private List<PlayerHand> playerHands = List.of();
+
+  private final DeckService deckService;
+
+  // Springがこのコンストラクタを使い、デッキを作るクラスを渡す。
+  @Autowired
+  public GameService(DeckService deckService) {
+    this.deckService = deckService;
+  }
+
+  // テストで new GameService() と書けるよう、デッキを作るクラスもここで用意する。
+  public GameService() {
+    this(new DeckService());
+  }
+
   /**
    * 参加者が4人揃っていれば対戦を開始し、ラウンド情報を初期化する。
    * 開始済みの場合は、進行中の対戦を失わないよう何も変更しない。
@@ -29,7 +49,18 @@ public class GameService {
       return false;
     }
 
+    // デッキを1つだけ作って混ぜる。このデッキから配るので、同じカードは重ならない。
+    List<Card> shuffledDeck = deckService.shuffle(deckService.createDeck());
+    List<PlayerHand> dealtHands = new ArrayList<>();
+    // 参加者の順に、山札から連続した2枚を取り出す。
+    for (int i = 0; i < participants.size(); i++) {
+      int handStart = i * 2;
+      dealtHands.add(new PlayerHand(
+          participants.get(i), shuffledDeck.subList(handStart, handStart + 2)));
+    }
+
     players = List.copyOf(participants);
+    playerHands = List.copyOf(dealtHands);
     roundNumber = FIRST_ROUND_NUMBER;
     started = true;
     return true;
@@ -45,5 +76,14 @@ public class GameService {
 
   public synchronized List<String> getPlayers() {
     return players;
+  }
+
+  /**
+   * 対戦開始時に配った手札を、参加者の順に返す。
+   *
+   * @return 外から書き換えられない手札の一覧
+   */
+  public synchronized List<PlayerHand> getPlayerHands() {
+    return playerHands;
   }
 }
