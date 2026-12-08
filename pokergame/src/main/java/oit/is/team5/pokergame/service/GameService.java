@@ -20,7 +20,7 @@ public class GameService {
   private static final int FIRST_ROUND_NUMBER = 1;
 
   /** 対戦開始時に各プレイヤーへ渡すチップの枚数。 */
-  public static final int INITIAL_CHIPS = 999;
+  public static final int INITIAL_CHIPS = 1000;
 
   private boolean started = false;
 
