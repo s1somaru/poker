@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import oit.is.team5.pokergame.model.Card;
 import oit.is.team5.pokergame.model.PlayerHand;
+import oit.is.team5.pokergame.model.RoundState;
 
 /**
  * 対戦の開始状態とラウンド情報を保持する。
@@ -19,7 +20,7 @@ public class GameService {
 
   private boolean started = false;
 
-  private int roundNumber = 0;
+  private RoundState roundState;
 
   private List<String> players = List.of();
 
@@ -61,7 +62,7 @@ public class GameService {
 
     players = List.copyOf(participants);
     playerHands = List.copyOf(dealtHands);
-    roundNumber = FIRST_ROUND_NUMBER;
+    roundState = new RoundState(FIRST_ROUND_NUMBER, players.get(0));
     started = true;
     return true;
   }
@@ -71,7 +72,14 @@ public class GameService {
   }
 
   public synchronized int getRoundNumber() {
-    return roundNumber;
+    return roundState == null ? 0 : roundState.roundNumber();
+  }
+
+  /**
+   * 進行中のラウンド状態を返す。対戦開始前はnullを返す。
+   */
+  public synchronized RoundState getRoundState() {
+    return roundState;
   }
 
   public synchronized List<String> getPlayers() {
