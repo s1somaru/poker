@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <title>ベット画面</title>
+</head>
+
+<body>
+  <h1>ベット</h1>
+
+  <p th:unless="${myTurn}">あなたのターンではありません</p>
+
+  <form th:if="${myTurn}" th:action="@{/bet/confirm}" method="post">
+    <fieldset>
+      <legend>ベット選択肢</legend>
+      <label><input type="radio" name="action" value="CALL" th:checked="${action == 'CALL'}">コール</label>
+      <label><input type="radio" name="action" value="RAISE" th:checked="${action == 'RAISE'}">レイズ</label>
+      <label><input type="radio" name="action" value="FOLD" th:checked="${action == 'FOLD'}">フォールド</label>
+    </fieldset>
+
+    <label for="betAmount">ベット額</label>
+    <input id="betAmount" name="betAmount" type="number" min="0" th:value="${betAmount}">
+    <button type="submit">入力内容を確認</button>
+  </form>
+
+  <p th:if="${confirmed}">
+    確認内容：
+    <span th:text="${action == 'CALL' ? 'コール' : (action == 'RAISE' ? 'レイズ' : 'フォールド')}"></span>
+    <span th:if="${betAmount != ''}" th:text="'ベット額：' + ${betAmount}"></span>
+  </p>
+
+  <a th:href="@{/game}">対戦画面へ戻る</a>
+</body>
+
+</html>
