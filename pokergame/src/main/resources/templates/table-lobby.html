@@ -24,6 +24,9 @@
     <button type="submit">対戦開始</button>
   </form>
   <p th:if="${error}" th:text="${error}"></p>
+
+  <!--/* 対戦画面へのリンク。対戦が始まっていない場合は、/game が /tables へ戻す（#30） */-->
+  <a th:href="@{/game}">対戦画面へ</a>
 </body>
 
 </html>

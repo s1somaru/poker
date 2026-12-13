@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <title>対戦画面</title>
+</head>
+
+<body>
+  <h1>対戦中</h1>
+
+  <!--/* ラウンド番号と、今行動中の参加者。この書き方のコメントはブラウザには送られない */-->
+  <p th:text="'ラウンド：' + ${roundNumber}"></p>
+  <p th:text="'行動中：' + ${currentPlayer}"></p>
+
+  <!--/* 参加者4人の名前とチップ残高。PlayerChip は record なので playerName() のように呼び出す */-->
+  <h2>参加者</h2>
+  <ul>
+    <li th:each="chip : ${chips}" th:text="${chip.playerName()} + '：' + ${chip.balance()} + 'チップ'"></li>
+  </ul>
+
+  <!--/* 自分の手札だけを表示する。カードは Card の toString() で「♠A」のように表示される */-->
+  <h2>あなたの手札</h2>
+  <p th:if="${myCards.isEmpty()}">手札はありません</p>
+  <ul th:unless="${myCards.isEmpty()}">
+    <li th:each="card : ${myCards}" th:text="${card}"></li>
+  </ul>
+
+  <a th:href="@{/tables}">対戦テーブルへ戻る</a>
+</body>
+
+</html>
