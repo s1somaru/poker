@@ -1,11 +1,14 @@
 package oit.is.team5.pokergame.service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import oit.is.team5.pokergame.model.BetResult;
 import oit.is.team5.pokergame.model.Card;
 import oit.is.team5.pokergame.model.PlayerChip;
 import oit.is.team5.pokergame.model.PlayerHand;
@@ -31,6 +34,12 @@ public class GameService {
   private List<PlayerHand> playerHands = List.of();
 
   private List<PlayerChip> playerChips = List.of();
+
+  private Map<String, Integer> stageBetAmounts = Map.of();
+
+  private Map<String, Integer> totalBetAmounts = Map.of();
+
+  private int highestStageBet = 0;
 
   private final DeckService deckService;
 
@@ -75,6 +84,9 @@ public class GameService {
     players = List.copyOf(participants);
     playerHands = List.copyOf(dealtHands);
     playerChips = List.copyOf(initialChips);
+    stageBetAmounts = Map.of();
+    totalBetAmounts = Map.of();
+    highestStageBet = 0;
     roundState = new RoundState(FIRST_ROUND_NUMBER, players.get(0));
     started = true;
     return true;
@@ -129,5 +141,124 @@ public class GameService {
       }
     }
     throw new IllegalArgumentException("対戦の参加者ではありません: " + playerName);
+  }
+
+  /**
+   * 指定したプレイヤーのコール、チェック、レイズを処理する。
+   * この処理ではターン移動とフォールド記録は行わない。
+   */
+  public synchronized BetResult processBet(String playerName, String action, int raiseAmount) {
+    if (!started) {
+      return rejectedBet(playerName, action, 0, "対戦が開始されていません");
+    }
+    if (!players.contains(playerName)) {
+      throw new IllegalArgumentException("対戦の参加者ではありません: " + playerName);
+    }
+
+    String normalizedAction = action == null ? "" : action.toUpperCase();
+    int balance = getChipBalance(playerName);
+    int stageBetAmount = stageBetAmounts.getOrDefault(playerName, 0);
+
+    if ("CHECK".equals(normalizedAction)) {
+      if (stageBetAmount != highestStageBet) {
+        return rejectedBet(playerName, normalizedAction, balance, "チェックできません");
+      }
+      return new BetResult(playerName, "CHECK", 0, stageBetAmount,
+          getTotalBetAmount(playerName), balance, true, null);
+    }
+
+    if ("CALL".equals(normalizedAction)) {
+      int requiredAmount = highestStageBet - stageBetAmount;
+      if (requiredAmount == 0) {
+        return new BetResult(playerName, "CHECK", 0, stageBetAmount,
+            getTotalBetAmount(playerName), balance, true, null);
+      }
+      if (requiredAmount > balance) {
+        return rejectedBet(playerName, "CALL", balance, "残高が不足しています");
+      }
+      return applyBet(playerName, "CALL", requiredAmount);
+    }
+
+    if ("RAISE".equals(normalizedAction)) {
+      if (raiseAmount < 10) {
+        return rejectedBet(playerName, "RAISE", balance, "レイズ上乗せは10枚以上必要です");
+      }
+      int requiredAmount = highestStageBet - stageBetAmount + raiseAmount;
+      if (requiredAmount > balance) {
+        return rejectedBet(playerName, "RAISE", balance, "残高が不足しています");
+      }
+      return applyBet(playerName, "RAISE", requiredAmount);
+    }
+
+    return rejectedBet(playerName, normalizedAction, balance, "不正なアクションです");
+  }
+
+  private BetResult applyBet(String playerName, String action, int paidAmount) {
+    int balance = getChipBalance(playerName);
+    int remainingBalance = balance - paidAmount;
+
+    List<PlayerChip> updatedChips = new ArrayList<>();
+    for (PlayerChip chip : playerChips) {
+      if (chip.playerName().equals(playerName)) {
+        updatedChips.add(new PlayerChip(playerName, remainingBalance));
+      } else {
+        updatedChips.add(chip);
+      }
+    }
+    playerChips = List.copyOf(updatedChips);
+
+    int nextStageAmount = stageBetAmounts.getOrDefault(playerName, 0) + paidAmount;
+    int nextTotalAmount = totalBetAmounts.getOrDefault(playerName, 0) + paidAmount;
+
+    Map<String, Integer> updatedStageBets = new LinkedHashMap<>(stageBetAmounts);
+    updatedStageBets.put(playerName, nextStageAmount);
+    stageBetAmounts = Map.copyOf(updatedStageBets);
+
+    Map<String, Integer> updatedTotalBets = new LinkedHashMap<>(totalBetAmounts);
+    updatedTotalBets.put(playerName, nextTotalAmount);
+    totalBetAmounts = Map.copyOf(updatedTotalBets);
+
+    highestStageBet = Math.max(highestStageBet, nextStageAmount);
+
+    return new BetResult(playerName, action, paidAmount, nextStageAmount,
+        nextTotalAmount, remainingBalance, true, null);
+  }
+
+  private BetResult rejectedBet(String playerName, String action,
+      int balance, String rejectionReason) {
+    int stageBetAmount = stageBetAmounts.getOrDefault(playerName, 0);
+    int totalBetAmount = totalBetAmounts.getOrDefault(playerName, 0);
+    return new BetResult(playerName, action, 0, stageBetAmount,
+        totalBetAmount, balance, false, rejectionReason);
+  }
+
+  /** 指定したプレイヤーの今の段階でのベット額を返す。 */
+  public synchronized int getStageBetAmount(String playerName) {
+    if (!players.contains(playerName)) {
+      throw new IllegalArgumentException("対戦の参加者ではありません: " + playerName);
+    }
+    return stageBetAmounts.getOrDefault(playerName, 0);
+  }
+
+  /** 指定したプレイヤーの対戦全体でのベット合計額を返す。 */
+  public synchronized int getTotalBetAmount(String playerName) {
+    if (!players.contains(playerName)) {
+      throw new IllegalArgumentException("対戦の参加者ではありません: " + playerName);
+    }
+    return totalBetAmounts.getOrDefault(playerName, 0);
+  }
+
+  /** 今の段階の最高ベット額を返す。 */
+  public synchronized int getHighestStageBet() {
+    return highestStageBet;
+  }
+
+  /** 今の段階の参加者全員のベット合計額を返す。 */
+  public synchronized int getStageBetTotal() {
+    int total = 0;
+    for (Integer amount : stageBetAmounts.values()) {
+      total += amount;
+    }
+    return total;
   }
 }
