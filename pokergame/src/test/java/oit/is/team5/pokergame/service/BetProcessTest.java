@@ -78,6 +78,8 @@ public class BetProcessTest {
 
     assertFalse(result.accepted());
     assertEquals("残高が不足しています", result.rejectionReason());
+    assertEquals(1000, service.getChipBalance("b"));
+    assertEquals(0, service.getStageBetAmount("b"));
   }
 
   // Issue #16 AC6
