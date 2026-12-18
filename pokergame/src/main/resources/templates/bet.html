@@ -11,6 +11,14 @@
 
   <p th:unless="${myTurn}">あなたのターンではありません</p>
 
+  <h2>ベットの状況</h2>
+  <table>
+    <tr><th>参加者</th><th>今の段階</th><th>対戦全体</th></tr>
+    <tr th:each="player : ${players}"><td th:text="${player}"></td><td th:text="${stageBets.get(player)}"></td><td th:text="${totalBets.get(player)}"></td></tr>
+  </table>
+  <p th:text="'そろえる額：' + ${highestStageBet}"></p>
+  <p th:text="'今の段階のベット合計：' + ${stageBetTotal}"></p>
+
   <form th:if="${myTurn}" th:action="@{/bet/confirm}" method="post">
     <fieldset>
       <legend>ベット選択肢</legend>
