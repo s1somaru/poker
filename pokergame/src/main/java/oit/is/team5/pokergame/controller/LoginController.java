@@ -27,6 +27,13 @@ public class LoginController {
     return "login";
   }
 
+  @GetMapping("/logout")
+  public String logout(HttpSession session, Model model) {
+    session.invalidate();
+    model.addAttribute("error", "ログアウトしました");
+    return "login";
+  }
+
   @PostMapping("/login")
   public String login(@RequestParam String username, HttpSession session, Model model) {
     if (userInfoMapper.countByUsername(username) == 0) {
