@@ -8,6 +8,7 @@
 
 <body>
   <h1>対戦テーブル</h1>
+  <a th:href="@{/logout}">ログアウト</a>
 
   <ul>
     <li th:each="seat, stat : ${seats}" th:text="'席' + ${stat.count} + '：' + (${seat} ?: '空席')"></li>
