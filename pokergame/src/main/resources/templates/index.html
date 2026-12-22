@@ -2,13 +2,17 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 
 <head>
-	<meta charset="UTF-8">
-	<title>Poker Game</title>
+  <meta charset="UTF-8">
+  <title>Poker Game</title>
 </head>
 
 <body>
-	<h1>ポーカー</h1>
-	<p>Poker Game</p>
+  <h1>ポーカー</h1>
+  <p>Poker Game</p>
+  <nav>
+    <a th:href="@{/login}">ログイン</a>
+    <a th:href="@{/register}">ユーザー登録</a>
+  </nav>
 </body>
 
 </html>
