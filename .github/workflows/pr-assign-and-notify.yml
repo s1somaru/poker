@@ -1,0 +1,119 @@
+name: Assign and notify pull request
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, closed]
+  pull_request_review:
+    types: [submitted]
+  # issue_commentは、mainにあるこのファイルの内容で実行される。
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+env:
+  # PRの作成者とレビュー担当の対応。レビューの順番が変わったら、ここを直す。
+  REVIEWERS: >-
+    {"b23080": "s1somaru", "s1somaru": "e1b24079", "e1b24079": "e1b24019", "e1b24019": "b23080"}
+
+jobs:
+  assign:
+    # PRを作成したとき、または下書きを解除したときだけ実行する。
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: AssigneesとReviewersを設定する
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          REVIEWER="$(jq -nr '(env.REVIEWERS | fromjson)[env.AUTHOR] // empty')"
+          if [[ -z "$REVIEWER" ]]; then
+            echo "::notice::作成者 ${AUTHOR} のレビュー担当が決まっていないため、設定しません。"
+            exit 0
+          fi
+          gh api --method POST "repos/${REPOSITORY}/issues/${PR_NUMBER}/assignees" \
+            -f "assignees[]=${AUTHOR}" --silent
+          gh api --method POST "repos/${REPOSITORY}/pulls/${PR_NUMBER}/requested_reviewers" \
+            -f "reviewers[]=${REVIEWER}" --silent
+          echo "Assignees: ${AUTHOR}、Reviewers: ${REVIEWER} を設定しました。"
+
+  notify:
+    # 公開リポジトリのため、レビューとコメントはメンバーが書いたものだけを通知する。
+    if: >-
+      (github.event_name == 'pull_request' &&
+        ((github.event.action == 'closed' && github.event.pull_request.merged) ||
+         (github.event.action != 'closed' && !github.event.pull_request.draft))) ||
+      (github.event_name == 'pull_request_review' &&
+        contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.review.author_association)) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Discordに通知する
+        shell: bash
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          USER_IDS: ${{ secrets.DISCORD_USER_IDS }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          ACTOR: ${{ github.event.sender.login }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          PR_TITLE: ${{ github.event.pull_request.title || github.event.issue.title }}
+          PAGE_URL: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.pull_request.html_url }}
+        run: |
+          if [[ -z "$WEBHOOK_URL" ]]; then
+            echo "::notice::DISCORD_WEBHOOK_URL が登録されていないため、通知しません。"
+            exit 0
+          fi
+
+          REVIEWER="$(jq -nr '(env.REVIEWERS | fromjson)[env.AUTHOR] // empty')"
+          TARGET="$AUTHOR"
+          case "${EVENT_NAME}:${EVENT_ACTION}" in
+            pull_request:closed)
+              MESSAGE="PRがマージされました" ;;
+            pull_request:*)
+              MESSAGE="PRのレビューをお願いします"; TARGET="$REVIEWER" ;;
+            pull_request_review:*)
+              case "$REVIEW_STATE" in
+                approved) MESSAGE="PRがApproveされました" ;;
+                changes_requested) MESSAGE="PRに修正の依頼（Request changes）が届きました" ;;
+                *) MESSAGE="PRにレビューコメントが届きました" ;;
+              esac ;;
+            *)
+              MESSAGE="PRにコメントが届きました" ;;
+          esac
+          # 作成者自身がコメントした場合は、レビュー担当に知らせる。
+          if [[ "$EVENT_NAME" != "pull_request" && "$ACTOR" == "$AUTHOR" ]]; then
+            TARGET="$REVIEWER"
+          fi
+
+          export TARGET MESSAGE
+          TARGET_ID="$(jq -nr '(env.USER_IDS | fromjson)[env.TARGET] // empty | tostring' 2>/dev/null || true)"
+          if [[ ! "$TARGET_ID" =~ ^[0-9]{17,20}$ ]]; then
+            echo "::warning::${TARGET:-レビュー担当} のDiscordユーザーIDを DISCORD_USER_IDS から取得できないため、メンションなしで通知します。"
+            TARGET_ID=""
+          fi
+          export TARGET_ID
+
+          # allowed_mentionsで、対象の1人以外（@everyoneなど）には通知されないようにする。
+          jq -n '{
+            content: ((if env.TARGET_ID == "" then "" else "<@\(env.TARGET_ID)> " end)
+              + "\(env.MESSAGE)\n**\(env.PR_TITLE)**（#\(env.PR_NUMBER)）\n操作した人: \(env.ACTOR)\n\(env.PAGE_URL)"),
+            allowed_mentions: {
+              parse: [],
+              users: (if env.TARGET_ID == "" then [] else [env.TARGET_ID] end)
+            }
+          }' | curl --fail --silent --show-error --max-time 20 --retry 3 \
+            -H "Content-Type: application/json" --data-binary @- "$WEBHOOK_URL"
+          echo "Discordに通知しました。"
