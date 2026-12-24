@@ -3,11 +3,16 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="refresh" content="5;url=/game">
   <title>対戦画面</title>
 </head>
 
 <body>
   <h1>対戦中</h1>
+  <p>最終更新：<span id="last-updated"></span></p>
+  <script>
+    document.getElementById('last-updated').textContent = new Date().toLocaleString('ja-JP');
+  </script>
 
   <!--/* ラウンド番号と、今行動中の参加者。この書き方のコメントはブラウザには送られない */-->
   <p th:text="'ラウンド：' + ${roundNumber}"></p>

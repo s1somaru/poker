@@ -3,11 +3,16 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="refresh" content="5;url=/tables">
   <title>対戦テーブル</title>
 </head>
 
 <body>
   <h1>対戦テーブル</h1>
+  <p>最終更新：<span id="last-updated"></span></p>
+  <script>
+    document.getElementById('last-updated').textContent = new Date().toLocaleString('ja-JP');
+  </script>
   <a th:href="@{/logout}">ログアウト</a>
 
   <ul>
