@@ -41,6 +41,13 @@ public class GameService {
 
   private int highestStageBet = 0;
 
+  // 今の段階で1回以上行動した参加者。
+  private List<String> actedPlayers = List.of();
+
+  private List<String> foldedPlayers = List.of();
+
+  private boolean bettingClosed = false;
+
   private final DeckService deckService;
 
   // Springがこのコンストラクタを使い、デッキを作るクラスを渡す。
@@ -87,6 +94,9 @@ public class GameService {
     stageBetAmounts = Map.of();
     totalBetAmounts = Map.of();
     highestStageBet = 0;
+    actedPlayers = List.of();
+    foldedPlayers = List.of();
+    bettingClosed = false;
     roundState = new RoundState(FIRST_ROUND_NUMBER, players.get(0));
     started = true;
     return true;
@@ -141,6 +151,93 @@ public class GameService {
       }
     }
     throw new IllegalArgumentException("対戦の参加者ではありません: " + playerName);
+  }
+
+  /**
+   * 行動中のプレイヤーの行動を処理し、次の参加者へターンを回す。
+   * 順番の確認からターンの移動までを1回の呼び出しで行い、同じ行動が二重に処理されるのを防ぐ。
+   * 行動が拒否された場合は、チップもターンも変わらない。
+   *
+   * @param action CALL、CHECK、RAISE、FOLDのいずれか
+   * @param raiseAmount レイズの上乗せ額。レイズ以外では使わない
+   */
+  public synchronized BetResult takeAction(String playerName, String action, int raiseAmount) {
+    if (!started) {
+      return rejectedBet(playerName, action, 0, "対戦が開始されていません");
+    }
+    int balance = getChipBalance(playerName);
+    if (bettingClosed) {
+      return rejectedBet(playerName, action, balance, "ベットの受付は終了しています");
+    }
+    if (!playerName.equals(roundState.currentPlayer())) {
+      return rejectedBet(playerName, action, balance, "あなたのターンではありません");
+    }
+
+    BetResult result;
+    if ("FOLD".equalsIgnoreCase(action)) {
+      foldedPlayers = append(foldedPlayers, playerName);
+      result = new BetResult(playerName, "FOLD", 0, getStageBetAmount(playerName),
+          getTotalBetAmount(playerName), balance, true, null);
+    } else {
+      result = processBet(playerName, action, raiseAmount);
+      if (!result.accepted()) {
+        return result;
+      }
+    }
+
+    if (!actedPlayers.contains(playerName)) {
+      actedPlayers = append(actedPlayers, playerName);
+    }
+    if (isBettingSettled()) {
+      bettingClosed = true;
+    } else {
+      roundState = new RoundState(roundState.roundNumber(), nextPlayerAfter(playerName));
+    }
+    return result;
+  }
+
+  // 残りが1人になったか、残っている全員が行動して出した額が最高額にそろっていればtrueを返す。
+  private boolean isBettingSettled() {
+    if (players.size() - foldedPlayers.size() == 1) {
+      return true;
+    }
+    for (String player : players) {
+      if (foldedPlayers.contains(player)) {
+        continue;
+      }
+      if (!actedPlayers.contains(player) || getStageBetAmount(player) != highestStageBet) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // 参加者の順に、フォールドしていない次の参加者を探す。最後の参加者の次は先頭に戻る。
+  private String nextPlayerAfter(String playerName) {
+    int index = players.indexOf(playerName);
+    for (int i = 1; i < players.size(); i++) {
+      String candidate = players.get((index + i) % players.size());
+      if (!foldedPlayers.contains(candidate)) {
+        return candidate;
+      }
+    }
+    throw new IllegalStateException("次に行動できる参加者がいません");
+  }
+
+  private static List<String> append(List<String> names, String name) {
+    List<String> updated = new ArrayList<>(names);
+    updated.add(name);
+    return List.copyOf(updated);
+  }
+
+  /** 今の段階のベットの受付が終わっていればtrueを返す。 */
+  public synchronized boolean isBettingClosed() {
+    return bettingClosed;
+  }
+
+  /** フォールドした参加者を、フォールドした順に返す。 */
+  public synchronized List<String> getFoldedPlayers() {
+    return foldedPlayers;
   }
 
   /**
