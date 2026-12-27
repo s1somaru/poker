@@ -13,9 +13,10 @@ import oit.is.team5.pokergame.model.Card;
 import oit.is.team5.pokergame.model.PlayerChip;
 import oit.is.team5.pokergame.model.PlayerHand;
 import oit.is.team5.pokergame.model.RoundState;
+import oit.is.team5.pokergame.model.Street;
 
 /**
- * 対戦の開始状態とラウンド情報を保持する。
+ * 対戦の開始、参加者の手札・チップ、ベット、ターン、共通カードを管理する。
  */
 @Service
 public class GameService {
@@ -50,6 +51,12 @@ public class GameService {
 
   private final DeckService deckService;
 
+  // 共通カード
+  private List<Card> communityCards = List.of();
+
+  // 現在のStreet
+  private Street street = Street.PREFLOP;
+
   // Springがこのコンストラクタを使い、デッキを作るクラスを渡す。
   @Autowired
   public GameService(DeckService deckService) {
@@ -82,6 +89,9 @@ public class GameService {
           participants.get(i), shuffledDeck.subList(handStart, handStart + 2)));
     }
 
+    List<Card> dealtCommunityCards = List.copyOf(shuffledDeck.subList(
+        participants.size() * 2, participants.size() * 2 + 5));
+
     // 参加者の順に、全員へ同じ枚数の初期チップを渡す。
     List<PlayerChip> initialChips = new ArrayList<>();
     for (String participant : participants) {
@@ -91,6 +101,8 @@ public class GameService {
     players = List.copyOf(participants);
     playerHands = List.copyOf(dealtHands);
     playerChips = List.copyOf(initialChips);
+    communityCards = dealtCommunityCards;
+    street = Street.PREFLOP;
     stageBetAmounts = Map.of();
     totalBetAmounts = Map.of();
     highestStageBet = 0;
@@ -99,6 +111,7 @@ public class GameService {
     bettingClosed = false;
     roundState = new RoundState(FIRST_ROUND_NUMBER, players.get(0));
     started = true;
+
     return true;
   }
 
@@ -130,13 +143,33 @@ public class GameService {
     return playerHands;
   }
 
-  /**
-   * 各プレイヤーのチップ残高を、参加者の順に返す。対戦開始前は空の一覧を返す。
-   *
-   * @return 外から書き換えられないチップ残高の一覧
-   */
+  /** 各プレイヤーのチップ残高を、参加者の順に返す。 */
   public synchronized List<PlayerChip> getPlayerChips() {
     return playerChips;
+  }
+
+  /** 現在の対戦段階を返す。対戦開始前はプリフロップを返す。 */
+  public synchronized Street getStreet() {
+    return street;
+  }
+
+  /** テストなどで現在の対戦段階を直接設定する。 */
+  public synchronized void setStreet(Street street) {
+    this.street = street == null ? Street.PREFLOP : street;
+  }
+
+  /** 現在のストリートを設定する。 */
+  public synchronized void setCurrentStreet(Street street) {
+    setStreet(street);
+  }
+
+  /** 現在の段階で公開されている共通カードを配った順に返す。 */
+  public synchronized List<Card> getCommunityCards() {
+    if (!started) {
+      return List.of();
+    }
+    int visibleCardCount = street.visibleCardCount();
+    return List.copyOf(communityCards.subList(0, visibleCardCount));
   }
 
   /**
@@ -158,7 +191,7 @@ public class GameService {
    * 順番の確認からターンの移動までを1回の呼び出しで行い、同じ行動が二重に処理されるのを防ぐ。
    * 行動が拒否された場合は、チップもターンも変わらない。
    *
-   * @param action CALL、CHECK、RAISE、FOLDのいずれか
+   * @param action      CALL、CHECK、RAISE、FOLDのいずれか
    * @param raiseAmount レイズの上乗せ額。レイズ以外では使わない
    */
   public synchronized BetResult takeAction(String playerName, String action, int raiseAmount) {
@@ -357,5 +390,10 @@ public class GameService {
       total += amount;
     }
     return total;
+  }
+
+  /** 現在のストリートを返す。 */
+  public synchronized Street getCurrentStreet() {
+    return street;
   }
 }
