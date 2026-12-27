@@ -10,6 +10,8 @@
   <h1>ベット</h1>
 
   <p th:unless="${myTurn}">あなたのターンではありません</p>
+  <!--/* ベットが拒否された理由。自分のターンでない場合は、上の1行だけを表示する（#42） */-->
+  <p th:if="${myTurn and errorMessage != null}" th:text="${errorMessage}"></p>
 
   <h2>ベットの状況</h2>
   <table>
@@ -19,6 +21,10 @@
   <p th:text="'そろえる額：' + ${highestStageBet}"></p>
   <p th:text="'今の段階のベット合計：' + ${stageBetTotal}"></p>
 
+  <!--/* 最高額にそろっていれば0になり、チップを出さずに番を回せる（チェック） */-->
+  <p th:if="${myTurn}" th:text="${callAmount == 0} ? 'チェックできます' : 'コールに必要な額：' + ${callAmount}"></p>
+
+  <!--/* ボタンごとに送信先を変える。Enterキーは先に書いたボタンを押したことになるので、確認を先に置く */-->
   <form th:if="${myTurn}" th:action="@{/bet/confirm}" method="post">
     <fieldset>
       <legend>ベット選択肢</legend>
@@ -27,10 +33,29 @@
       <label><input type="radio" name="action" value="FOLD" th:checked="${action == 'FOLD'}">フォールド</label>
     </fieldset>
 
-    <label for="betAmount">ベット額</label>
-    <input id="betAmount" name="betAmount" type="number" min="0" th:value="${betAmount}">
+    <p id="betAmountField">
+      <label for="betAmount">ベット額（レイズの上乗せ額）</label>
+      <input id="betAmount" name="betAmount" type="number" min="10" th:value="${betAmount}">
+    </p>
     <button type="submit">入力内容を確認</button>
+    <button type="submit" th:formaction="@{/bet/place}">ベットする</button>
   </form>
+
+  <!--/* レイズを選んだときだけ、上乗せ額の欄を表示する。隠した欄は disabled にして送信しない */-->
+  <script th:if="${myTurn}">
+    const betAmount = document.getElementById('betAmount');
+    const actions = document.querySelectorAll('input[name="action"]');
+    function updateBetAmount() {
+      const raise = document.querySelector('input[name="action"]:checked')?.value === 'RAISE';
+      document.getElementById('betAmountField').hidden = !raise;
+      betAmount.disabled = !raise;
+      betAmount.required = raise;
+    }
+    actions.forEach(action => action.addEventListener('change', updateBetAmount));
+    // ブラウザの「戻る」で選択が復元されたときにも合わせる。
+    window.addEventListener('pageshow', updateBetAmount);
+    updateBetAmount();
+  </script>
 
   <p th:if="${confirmed}">
     確認内容：

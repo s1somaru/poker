@@ -31,6 +31,8 @@
     <li th:each="card : ${myCards}" th:text="${card}"></li>
   </ul>
 
+  <!--/* ベット画面へのリンク（#42） */-->
+  <a th:href="@{/bet}">ベットする</a>
   <a th:href="@{/tables}">対戦テーブルへ戻る</a>
 </body>
 
